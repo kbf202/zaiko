@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>在庫チェック</title>
+<style>
+  :root{
+    --bg:#f6f3ea;
+    --card:#ffffff;
+    --line:#e3ddc9;
+    --ink:#2c2c22;
+    --sub:#7a7560;
+    --green:#4a6b3a;
+    --green-dark:#374f2a;
+    --green-light:#e7eedd;
+    --red:#a8412f;
+    --red-light:#f7e6e2;
+    --amber:#b5781e;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    padding-bottom:24px;
+  }
+  header{
+    position:sticky;top:0;z-index:10;
+    background:var(--green-dark);
+    color:#fff;
+    padding:16px 18px 14px;
+  }
+  header h1{
+    margin:0 0 2px;
+    font-size:19px;
+    font-weight:700;
+    letter-spacing:0.02em;
+  }
+  header .sub{
+    font-size:12px;
+    color:#cdd9c3;
+  }
+  .shop-tabs{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    overflow-x:auto;
+    padding:10px 14px 0;
+    background:var(--green-dark);
+    -ms-overflow-style:none;
+    scrollbar-width:none;
+  }
+  .shop-tabs::-webkit-scrollbar{display:none;}
+  .shop-tab{
+    flex:0 0 auto;
+    padding:8px 14px;
+    border-radius:18px 18px 0 0;
+    font-size:13px;
+    font-weight:700;
+    color:#cdd9c3;
+    background:transparent;
+    white-space:nowrap;
+    border:none;
+  }
+  .shop-tab.active{
+    background:var(--bg);
+    color:var(--green-dark);
+  }
+  .shop-tab.add{
+    flex:0 0 auto;
+    width:34px;
+    height:34px;
+    margin-bottom:8px;
+    border-radius:50%;
+    background:var(--amber);
+    color:#fff;
+    font-weight:700;
+    font-size:22px;
+    line-height:1;
+    padding:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border:none;
+  }
+  main{padding:14px;}
+  .mode-bar{
+    display:flex;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .mode-btn{
+    flex:1;
+    padding:10px 0;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--card);
+    font-size:13px;
+    font-weight:700;
+    color:var(--sub);
+  }
+  .mode-btn.active{
+    background:var(--green);
+    border-color:var(--green);
+    color:#fff;
+  }
+  .empty{
+    text-align:center;
+    color:var(--sub);
+    font-size:13px;
+    padding:50px 20px;
+    line-height:1.7;
+  }
+  .empty .ti{font-size:30px;display:block;margin-bottom:10px;color:#b9b394;}
+  .product-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:12px 14px;
+    margin-bottom:8px;
+  }
+  .product-row .name{
+    flex:1;
+    font-size:15px;
+    font-weight:700;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .product-row .last{
+    font-size:11px;
+    color:var(--sub);
+    font-weight:400;
+    display:block;
+    margin-top:2px;
+  }
+  .qty-input{
+    width:64px;
+    height:40px;
+    text-align:center;
+    font-size:18px;
+    font-weight:700;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    background:#fbfaf5;
+    color:var(--ink);
+  }
+  .qty-input:focus{
+    outline:none;
+    border-color:var(--green);
+    background:#fff;
+  }
+  .qty-input.changed{
+    border-color:var(--amber);
+    background:#fdf3e3;
+  }
+  .del-btn{
+    width:36px;height:36px;
+    border-radius:8px;
+    border:1px solid var(--red);
+    background:var(--red-light);
+    color:var(--red);
+    font-size:18px;
+    display:flex;align-items:center;justify-content:center;
+    flex:0 0 auto;
+  }
+  .drag-handle{
+    width:32px;
+    height:40px;
+    display:grid;
+    grid-template-columns:repeat(2, 4px);
+    grid-template-rows:repeat(3, 4px);
+    gap:3px;
+    align-content:center;
+    justify-content:center;
+    color:var(--green-dark);
+    background:var(--green-light);
+    border-radius:8px;
+    flex:0 0 auto;
+    touch-action:none;
+    cursor:grab;
+  }
+  .drag-handle span{
+    width:4px;
+    height:4px;
+    border-radius:50%;
+    background:var(--green-dark);
+  }
+  .product-row.dragging{
+    background:#fdf3e3;
+    border-color:var(--amber);
+    box-shadow:0 4px 10px rgba(0,0,0,0.12);
+    position:relative;
+    z-index:50;
+  }
+  #productList{
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .add-form{
+    display:flex;
+    gap:8px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px;
+    margin-bottom:14px;
+  }
+  .add-form input{
+    flex:1;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    padding:0 12px;
+    height:42px;
+    font-size:15px;
+    background:#fbfaf5;
+    min-width:0;
+  }
+  .add-form input:focus{outline:none;border-color:var(--green);background:#fff;}
+  .add-form button{
+    flex:0 0 auto;
+    height:42px;
+    padding:0 16px;
+    border-radius:8px;
+    border:none;
+    background:var(--green);
+    color:#fff;
+    font-weight:700;
+    font-size:14px;
+  }
+  .save-bar{
+    padding:4px 0 8px;
+  }
+  .save-btn{
+    width:100%;
+    padding:14px 0;
+    border-radius:12px;
+    border:none;
+    background:var(--green);
+    color:#fff;
+    font-size:16px;
+    font-weight:700;
+  }
+  .save-btn:active{background:var(--green-dark);}
+  .save-btn[disabled]{
+    background:#cfcab8;
+    color:#fff;
+  }
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:90px;
+    transform:translateX(-50%) translateY(20px);
+    background:var(--green-dark);
+    color:#fff;
+    padding:10px 20px;
+    border-radius:24px;
+    font-size:13px;
+    font-weight:700;
+    opacity:0;
+    pointer-events:none;
+    transition:all .25s ease;
+    white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .modal-overlay{
+    position:fixed;inset:0;
+    background:rgba(0,0,0,0.4);
+    display:flex;align-items:flex-end;justify-content:center;
+    z-index:50;
+  }
+  .modal{
+    background:var(--card);
+    width:100%;
+    max-width:480px;
+    border-radius:16px 16px 0 0;
+    padding:20px 18px calc(20px + env(safe-area-inset-bottom));
+  }
+  .modal h3{margin:0 0 14px;font-size:16px;}
+  .modal input{
+    width:100%;
+    height:44px;
+    border:1.5px solid var(--line);
+    border-radius:8px;
+    padding:0 12px;
+    font-size:15px;
+    margin-bottom:12px;
+    background:#fbfaf5;
+  }
+  .modal input:focus{outline:none;border-color:var(--green);background:#fff;}
+  .modal-actions{display:flex;gap:8px;}
+  .modal-actions button{
+    flex:1;
+    height:44px;
+    border-radius:8px;
+    font-size:14px;
+    font-weight:700;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+  }
+  .modal-actions button.primary{
+    background:var(--green);
+    border-color:var(--green);
+    color:#fff;
+  }
+  .modal-actions button.danger{
+    background:var(--red);
+    border-color:var(--red);
+    color:#fff;
+  }
+  .loading{
+    text-align:center;
+    color:var(--sub);
+    padding:60px 20px;
+    font-size:13px;
+  }
+  .shop-edit-row{
+    display:flex;align-items:center;gap:8px;
+    margin-bottom:8px;
+  }
+  .shop-edit-row span{flex:1;font-weight:700;font-size:14px;}
+  .add-shop-btn{
+    width:100%;
+    padding:12px 0;
+    border-radius:10px;
+    border:1.5px dashed var(--green);
+    background:var(--green-light);
+    color:var(--green-dark);
+    font-size:14px;
+    font-weight:700;
+    margin-bottom:14px;
+  }
+  .history-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    margin-bottom:10px;
+    overflow:hidden;
+  }
+  .history-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:12px 14px;
+    cursor:pointer;
+  }
+  .history-head .date{
+    font-size:14px;
+    font-weight:700;
+  }
+  .history-head .count{
+    font-size:12px;
+    color:var(--sub);
+  }
+  .history-body{
+    border-top:1px solid var(--line);
+    padding:8px 14px 12px;
+    display:none;
+  }
+  .history-body.open{display:block;}
+  .history-item{
+    display:flex;
+    justify-content:space-between;
+    font-size:13px;
+    padding:6px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .history-item:last-child{border-bottom:none;}
+  .history-item .qty{font-weight:700;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>在庫チェック</h1>
+</header>
+
+<div class="shop-tabs" id="shopTabs"></div>
+
+<main id="main">
+  <div class="loading">読み込み中...</div>
+</main>
+
+<div id="toast" class="toast"></div>
+<div id="modalRoot"></div>
+
+<script>
+const STORAGE_KEY = 'ja-inventory-data';
+let state = null;
+let mode = 'check'; // 'check' or 'edit'
+let activeShopId = null;
+let pendingChanges = {}; // productId -> new qty (string) for check mode
+
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+function defaultState(){
+  return {
+    shops: [
+      { id: uid(), name: '店舗1', products: [], history: [] },
+      { id: uid(), name: '店舗2', products: [], history: [] },
+      { id: uid(), name: '店舗3', products: [], history: [] },
+      { id: uid(), name: '店舗4', products: [], history: [] }
+    ]
+  };
+}
+
+async function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      state = JSON.parse(raw);
+    } else {
+      state = defaultState();
+      saveState();
+    }
+  }catch(e){
+    state = defaultState();
+    saveState();
+  }
+  if(!state.shops || state.shops.length === 0){
+    state = defaultState();
+  }
+  state.shops.forEach(s => { if(!s.history) s.history = []; });
+  activeShopId = state.shops[0].id;
+  render();
+}
+
+function saveState(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }catch(e){
+    showToast('保存に失敗しました');
+  }
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=> t.classList.remove('show'), 1800);
+}
+
+function getActiveShop(){
+  return state.shops.find(s => s.id === activeShopId);
+}
+
+function renderTabs(){
+  const wrap = document.getElementById('shopTabs');
+  wrap.innerHTML = '';
+  state.shops.forEach(shop => {
+    const btn = document.createElement('button');
+    btn.className = 'shop-tab' + (shop.id === activeShopId ? ' active' : '');
+    btn.textContent = shop.name;
+    btn.dataset.shopId = shop.id;
+    btn.onclick = () => { activeShopId = shop.id; pendingChanges = {}; render(); };
+    wrap.appendChild(btn);
+  });
+  const addBtn = document.createElement('button');
+  addBtn.className = 'shop-tab add';
+  addBtn.textContent = '+';
+  addBtn.onclick = openAddShopModal;
+  wrap.appendChild(addBtn);
+}
+
+function render(){
+  renderTabs();
+  const main = document.getElementById('main');
+  main.innerHTML = '';
+
+  const shop = getActiveShop();
+  if(!shop){ main.innerHTML = '<div class="empty">店舗がありません</div>'; return; }
+
+  // mode bar
+  const modeBar = document.createElement('div');
+  modeBar.className = 'mode-bar';
+  const checkBtn = document.createElement('button');
+  checkBtn.className = 'mode-btn' + (mode==='check' ? ' active' : '');
+  checkBtn.textContent = '在庫チェック';
+  checkBtn.onclick = () => { mode='check'; pendingChanges={}; render(); };
+  const editBtn = document.createElement('button');
+  editBtn.className = 'mode-btn' + (mode==='edit' ? ' active' : '');
+  editBtn.textContent = '商品の入れ替え';
+  editBtn.onclick = () => { mode='edit'; render(); };
+  const historyBtn = document.createElement('button');
+  historyBtn.className = 'mode-btn' + (mode==='history' ? ' active' : '');
+  historyBtn.textContent = '履歴';
+  historyBtn.onclick = () => { mode='history'; render(); };
+  modeBar.appendChild(checkBtn);
+  modeBar.appendChild(editBtn);
+  modeBar.appendChild(historyBtn);
+  main.appendChild(modeBar);
+
+  if(mode === 'history'){
+    renderHistory(shop, main);
+    return;
+  }
+
+  // shop rename row (edit mode only)
+  if(mode === 'edit'){
+    const renameRow = document.createElement('div');
+    renameRow.className = 'add-form';
+    renameRow.style.marginBottom = '10px';
+    const nameInput = document.createElement('input');
+    nameInput.value = shop.name;
+    nameInput.placeholder = '店舗名';
+    nameInput.oninput = () => {
+      shop.name = nameInput.value;
+      saveState();
+      const tabBtn = document.querySelector('.shop-tab[data-shop-id="' + shop.id + '"]');
+      if(tabBtn) tabBtn.textContent = nameInput.value || '店舗';
+    };
+    nameInput.onblur = () => {
+      if(!nameInput.value.trim()){
+        shop.name = '店舗';
+        nameInput.value = shop.name;
+        saveState();
+        const tabBtn = document.querySelector('.shop-tab[data-shop-id="' + shop.id + '"]');
+        if(tabBtn) tabBtn.textContent = shop.name;
+      }
+    };
+    const delShopBtn = document.createElement('button');
+    delShopBtn.textContent = '店舗削除';
+    delShopBtn.style.background = 'var(--red)';
+    delShopBtn.onclick = () => confirmDeleteShop(shop.id);
+    renameRow.appendChild(nameInput);
+    renameRow.appendChild(delShopBtn);
+    main.appendChild(renameRow);
+
+    const addForm = document.createElement('div');
+    addForm.className = 'add-form';
+    const input = document.createElement('input');
+    input.placeholder = '商品名を入力';
+    input.onkeydown = (e) => { if(e.key === 'Enter') addProduct(); };
+    const addBtn = document.createElement('button');
+    addBtn.textContent = '追加';
+    function addProduct(){
+      const v = input.value.trim();
+      if(!v) return;
+      shop.products.push({ id: uid(), name: v, qty: 0 });
+      saveState();
+      input.value = '';
+      render();
+    }
+    addBtn.onclick = addProduct;
+    addForm.appendChild(input);
+    addForm.appendChild(addBtn);
+    main.appendChild(addForm);
+  }
+
+  if(shop.products.length === 0){
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.innerHTML = '<i class="ti ti-package"></i>' + (mode==='edit' ? '商品を追加してください' : 'この店舗に商品がありません。<br>「商品の入れ替え」から追加できます。');
+    main.appendChild(empty);
+    return;
+  }
+
+  const listWrap = document.createElement('div');
+  listWrap.id = 'productList';
+
+  shop.products.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'product-row';
+    row.dataset.id = p.id;
+
+    if(mode === 'edit'){
+      const handle = document.createElement('div');
+      handle.className = 'drag-handle';
+      handle.innerHTML = '<span></span><span></span><span></span><span></span><span></span><span></span>';
+      row.appendChild(handle);
+    }
+
+    const nameWrap = document.createElement('div');
+    nameWrap.className = 'name';
+    nameWrap.textContent = p.name;
+
+    row.appendChild(nameWrap);
+
+    if(mode === 'check'){
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.inputMode = 'numeric';
+      input.className = 'qty-input';
+      input.placeholder = String(p.qty);
+      input.value = (pendingChanges[p.id] !== undefined) ? pendingChanges[p.id] : '';
+      input.oninput = () => {
+        pendingChanges[p.id] = input.value;
+        input.classList.toggle('changed', input.value !== '');
+        updateSaveBar();
+      };
+      input.onkeydown = (e) => { if(e.key === 'Enter') input.blur(); };
+      row.appendChild(input);
+    } else {
+      const delBtn = document.createElement('button');
+      delBtn.className = 'del-btn';
+      delBtn.innerHTML = '<i class="ti ti-trash"></i>';
+      delBtn.onclick = () => confirmDeleteProduct(shop.id, p.id, p.name);
+      row.appendChild(delBtn);
+    }
+
+    listWrap.appendChild(row);
+  });
+
+  main.appendChild(listWrap);
+
+  if(mode === 'edit'){
+    enableDragReorder(listWrap, shop);
+  }
+
+  if(mode === 'check'){
+    const bar = document.createElement('div');
+    bar.className = 'save-bar';
+    bar.id = 'saveBar';
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'save-btn';
+    saveBtn.id = 'saveBtn';
+    saveBtn.textContent = '在庫数を保存';
+    saveBtn.disabled = Object.keys(pendingChanges).length === 0;
+    saveBtn.onclick = saveCheckChanges;
+    bar.appendChild(saveBtn);
+    main.appendChild(bar);
+  }
+}
+
+function updateSaveBar(){
+  const saveBtn = document.getElementById('saveBtn');
+  if(saveBtn) saveBtn.disabled = Object.keys(pendingChanges).length === 0;
+}
+
+async function saveCheckChanges(){
+  const shop = getActiveShop();
+  let count = 0;
+  Object.keys(pendingChanges).forEach(pid => {
+    const val = pendingChanges[pid];
+    if(val === '') return;
+    const num = Math.max(0, parseInt(val, 10) || 0);
+    const prod = shop.products.find(p => p.id === pid);
+    if(prod){ prod.qty = num; count++; }
+  });
+  pendingChanges = {};
+  shop.history.unshift({
+    id: uid(),
+    timestamp: Date.now(),
+    entries: shop.products.map(p => ({ name: p.name, qty: p.qty }))
+  });
+  if(shop.history.length > 100) shop.history = shop.history.slice(0, 100);
+  await saveState();
+  showToast(count + '件の在庫を更新しました');
+  render();
+}
+
+function formatDateTime(ts){
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  const day = d.getDate();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const weekdays = ['日','月','火','水','木','金','土'];
+  return y + '/' + m + '/' + day + '(' + weekdays[d.getDay()] + ') ' + hh + ':' + mm;
+}
+
+function renderHistory(shop, main){
+  if(!shop.history || shop.history.length === 0){
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.innerHTML = '<i class="ti ti-history"></i>まだ履歴がありません。<br>在庫チェックを保存すると、ここに記録されます。';
+    main.appendChild(empty);
+    return;
+  }
+
+  const clearAllBtn = document.createElement('button');
+  clearAllBtn.className = 'add-shop-btn';
+  clearAllBtn.style.borderColor = 'var(--red)';
+  clearAllBtn.style.background = 'var(--red-light)';
+  clearAllBtn.style.color = 'var(--red)';
+  clearAllBtn.innerHTML = '<i class="ti ti-trash"></i> 履歴をすべて削除';
+  clearAllBtn.onclick = () => confirmClearAllHistory(shop.id);
+  main.appendChild(clearAllBtn);
+
+  shop.history.forEach(rec => {
+    const card = document.createElement('div');
+    card.className = 'history-card';
+
+    const head = document.createElement('div');
+    head.className = 'history-head';
+    const left = document.createElement('span');
+    left.className = 'date';
+    left.textContent = formatDateTime(rec.timestamp);
+    const rightWrap = document.createElement('div');
+    rightWrap.style.display = 'flex';
+    rightWrap.style.alignItems = 'center';
+    rightWrap.style.gap = '10px';
+    const right = document.createElement('span');
+    right.innerHTML = '<span class="count">' + rec.entries.length + '品目</span> <i class="ti ti-chevron-down"></i>';
+    const delBtn = document.createElement('button');
+    delBtn.className = 'del-btn';
+    delBtn.style.width = '30px';
+    delBtn.style.height = '30px';
+    delBtn.innerHTML = '<i class="ti ti-trash" style="font-size:14px;"></i>';
+    delBtn.onclick = (e) => { e.stopPropagation(); confirmDeleteHistoryEntry(shop.id, rec.id); };
+    rightWrap.appendChild(right);
+    rightWrap.appendChild(delBtn);
+    head.appendChild(left);
+    head.appendChild(rightWrap);
+
+    const body = document.createElement('div');
+    body.className = 'history-body';
+    rec.entries.forEach(e => {
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      item.innerHTML = '<span>' + escapeHtml(e.name) + '</span><span class="qty">' + e.qty + '</span>';
+      body.appendChild(item);
+    });
+
+    head.onclick = () => body.classList.toggle('open');
+
+    card.appendChild(head);
+    card.appendChild(body);
+    main.appendChild(card);
+  });
+}
+
+function confirmDeleteHistoryEntry(shopId, recordId){
+  showModal({
+    title: 'この履歴を削除しますか？',
+    body: '',
+    buttons: [
+      { label: 'キャンセル', onClick: closeModal },
+      { label: '削除', danger: true, onClick: () => {
+        const shop = state.shops.find(s => s.id === shopId);
+        shop.history = shop.history.filter(r => r.id !== recordId);
+        saveState();
+        closeModal();
+        render();
+      }}
+    ]
+  });
+}
+
+function confirmClearAllHistory(shopId){
+  showModal({
+    title: 'すべての履歴を削除しますか？',
+    body: 'この操作は元に戻せません。',
+    buttons: [
+      { label: 'キャンセル', onClick: closeModal },
+      { label: 'すべて削除', danger: true, onClick: () => {
+        const shop = state.shops.find(s => s.id === shopId);
+        shop.history = [];
+        saveState();
+        closeModal();
+        render();
+      }}
+    ]
+  });
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function enableDragReorder(container, shop){
+  Array.from(container.children).forEach(row => {
+    const handle = row.querySelector('.drag-handle');
+    if(!handle) return;
+
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const dragEl = row;
+      let startY = e.clientY;
+      dragEl.classList.add('dragging');
+      try{ handle.setPointerCapture(e.pointerId); }catch(err){}
+
+      function rowStep(el){
+        const style = window.getComputedStyle(el);
+        return el.offsetHeight + parseFloat(style.marginBottom || 0);
+      }
+
+      function onMove(ev){
+        const dy = ev.clientY - startY;
+        dragEl.style.transform = 'translateY(' + dy + 'px)';
+
+        const next = dragEl.nextElementSibling;
+        if(next){
+          const dragRect = dragEl.getBoundingClientRect();
+          const nextRect = next.getBoundingClientRect();
+          if(dragRect.top + dragRect.height / 2 > nextRect.top + nextRect.height / 2){
+            container.insertBefore(next, dragEl);
+            startY += rowStep(next);
+            return;
+          }
+        }
+        const prev = dragEl.previousElementSibling;
+        if(prev){
+          const dragRect = dragEl.getBoundingClientRect();
+          const prevRect = prev.getBoundingClientRect();
+          if(dragRect.top + dragRect.height / 2 < prevRect.top + prevRect.height / 2){
+            container.insertBefore(dragEl, prev);
+            startY -= rowStep(prev);
+          }
+        }
+      }
+
+      function onUp(ev){
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        dragEl.classList.remove('dragging');
+        dragEl.style.transform = '';
+        const newOrderIds = Array.from(container.children).map(r => r.dataset.id);
+        shop.products.sort((a, b) => newOrderIds.indexOf(a.id) - newOrderIds.indexOf(b.id));
+        saveState();
+      }
+
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
+    });
+  });
+}
+
+function confirmDeleteProduct(shopId, productId, name){
+  showModal({
+    title: '「' + name + '」を削除しますか？',
+    body: '',
+    buttons: [
+      { label: 'キャンセル', onClick: closeModal },
+      { label: '削除', danger: true, onClick: () => {
+        const shop = state.shops.find(s => s.id === shopId);
+        shop.products = shop.products.filter(p => p.id !== productId);
+        saveState();
+        closeModal();
+        render();
+      }}
+    ]
+  });
+}
+
+function confirmDeleteShop(shopId){
+  if(state.shops.length <= 1){
+    showToast('最後の店舗は削除できません');
+    return;
+  }
+  const shop = state.shops.find(s => s.id === shopId);
+  showModal({
+    title: '「' + shop.name + '」を削除しますか？',
+    body: '商品データもすべて削除されます。',
+    buttons: [
+      { label: 'キャンセル', onClick: closeModal },
+      { label: '削除', danger: true, onClick: () => {
+        state.shops = state.shops.filter(s => s.id !== shopId);
+        activeShopId = state.shops[0].id;
+        saveState();
+        closeModal();
+        render();
+      }}
+    ]
+  });
+}
+
+function openAddShopModal(){
+  showModal({
+    title: '店舗を追加',
+    input: true,
+    placeholder: '店舗名（例：〇〇直売所）',
+    buttons: [
+      { label: 'キャンセル', onClick: closeModal },
+      { label: '追加', primary: true, onClick: (val) => {
+        const name = (val || '').trim();
+        if(!name) return;
+        const newShop = { id: uid(), name, products: [], history: [] };
+        state.shops.push(newShop);
+        activeShopId = newShop.id;
+        saveState();
+        closeModal();
+        render();
+      }}
+    ]
+  });
+}
+
+function showModal({title, body, input, placeholder, buttons}){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = '';
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.onclick = (e) => { if(e.target === overlay) closeModal(); };
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  const h3 = document.createElement('h3');
+  h3.textContent = title;
+  modal.appendChild(h3);
+  if(body){
+    const p = document.createElement('p');
+    p.style.cssText = 'color:var(--sub);font-size:13px;margin:-8px 0 14px;';
+    p.textContent = body;
+    modal.appendChild(p);
+  }
+  let inputEl = null;
+  if(input){
+    inputEl = document.createElement('input');
+    inputEl.placeholder = placeholder || '';
+    inputEl.onkeydown = (e) => { if(e.key === 'Enter'){ const primary = buttons.find(b=>b.primary); if(primary) primary.onClick(inputEl.value); } };
+    modal.appendChild(inputEl);
+  }
+  const actions = document.createElement('div');
+  actions.className = 'modal-actions';
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.textContent = b.label;
+    if(b.primary) btn.classList.add('primary');
+    if(b.danger) btn.classList.add('danger');
+    btn.onclick = () => b.onClick(inputEl ? inputEl.value : undefined);
+    actions.appendChild(btn);
+  });
+  modal.appendChild(actions);
+  overlay.appendChild(modal);
+  root.appendChild(overlay);
+  if(inputEl) setTimeout(() => inputEl.focus(), 50);
+}
+
+function closeModal(){
+  document.getElementById('modalRoot').innerHTML = '';
+}
+
+loadState();
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.47.0/iconfont/tabler-icons.min.css">
+</body>
+</html>
